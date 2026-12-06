@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Studio Mobile</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card: #171a23;
+      --accent: #ff2b55;
+      --text: #f3f5f8;
+      --muted: #9aa2b1;
+      --border: #262b38;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .badge {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-num { font-size: 20px; font-weight: 700; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    .feed {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 220px;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+    .msg {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .msg:last-child { border-bottom: none; }
+    .user { font-weight: 700; color: #ff6b88; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <strong>Live Studio Mobile</strong>
+    <span id="status" class="badge">Desconectado</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box">
+      <div id="chatCount" class="stat-num">0</div>
+      <div class="stat-lbl">Mensajes</div>
+    </div>
+    <div class="stat-box">
+      <div id="giftCount" class="stat-num">0</div>
+      <div class="stat-lbl">Alertas</div>
+    </div>
+    <div class="stat-box">
+      <div id="sceneName" class="stat-num">Main</div>
+      <div class="stat-lbl">Escena</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" onclick="triggerAlert()">Probar Alerta</button>
+    <button onclick="toggleScene()">Cambiar Escena</button>
+    <button onclick="simulateChat()">Simular Chat</button>
+    <button onclick="clearFeed()">Limpiar Feed</button>
+  </div>
+
+  <div id="feed" class="feed"></div>
+
+  <script>
+    let chatTotal = 0;
+    let alertTotal = 0;
+    let sceneIndex = 0;
+    const scenes = ["Main", "Chat", "Gaming"];
+
+    const feedEl = document.getElementById("feed");
+    const statusEl = document.getElementById("status");
+
+    function addEventItem(tag, text) {
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = `<span class="user">[${tag}]</span> ${text}`;
+      feedEl.prepend(div);
+    }
+
+    function triggerAlert() {
+      alertTotal += 1;
+      document.getElementById("giftCount").textContent = alertTotal;
+      addEventItem("ALERTA", "¡Nueva alerta activada en la transmisión!");
+    }
+
+    function toggleScene() {
+      sceneIndex = (sceneIndex + 1) % scenes.length;
+      document.getElementById("sceneName").textContent = scenes[sceneIndex];
+      addEventItem("ESCENA", `Cambiada a ${scenes[sceneIndex]}`);
+    }
+
+    function simulateChat() {
+      chatTotal += 1;
+      document.getElementById("chatCount").textContent = chatTotal;
+      addEventItem("CHAT", `Espectador_${chatTotal}: ¡Hola desde el directo!`);
+    }
+
+    function clearFeed() {
+      feedEl.innerHTML = "";
+    }
+
+    try {
+      const socket = new WebSocket("ws://localhost:8080");
+      socket.onopen = () => {
+        statusEl.textContent = "Conectado";
+      };
+      socket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === "chat") {
+          chatTotal += 1;
+          document.getElementById("chatCount").textContent = chatTotal;
+          addEventItem("CHAT", `${data.payload.user}: ${data.payload.comment}`);
+        } else if (data.type === "alert") {
+          alertTotal += 1;
+          document.getElementById("giftCount").textContent = alertTotal;
+          addEventItem("ALERTA", data.payload.message || "Alerta recibida");
+        }
+      };
+      socket.onclose = () => {
+        statusEl.textContent = "Modo local";
+      };
+    } catch (e) {
+      statusEl.textContent = "Modo local";
+    }
+  </script>
+</body>
+</html>
